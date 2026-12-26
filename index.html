@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>教室安靜魔法牆：別吵醒恐龍蛋</title>
+  <meta name="description" content="專為國小教室設計的防調皮鬼智慧分貝儀：3秒底噪校準、4大互動主題、多班級神獸孵蛋圖鑑與榮譽星獎勵。" />
+  <meta name="theme-color" content="#131c38" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <img class="brand-icon" src="./assets/icon-192.png" alt="安靜魔法牆圖示" />
+        <div class="brand-text">
+          <h1>教室安靜魔法牆</h1>
+          <p>別吵醒恐龍蛋・防調皮鬼實戰分貝儀</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <label class="class-select-wrap" title="切換不同班級存檔（體育老師跨班專用）">
+          <span>🏫</span>
+          <select id="class-select" class="class-select" aria-label="選擇班級"></select>
+        </label>
+
+        <div id="star-badge" class="star-badge" title="本班累計榮譽星">
+          ⭐ <span id="star-count">0</span> 顆星
+        </div>
+
+        <button id="btn-dex" class="btn btn-gold btn-sm" type="button">
+          🐉 圖鑑＆設定 (<span id="dex-progress">0/12</span>)
+        </button>
+
+        <button id="btn-mute" class="btn btn-sm" type="button" title="切換慶祝音效／午休靜音">
+          🔊 音效開
+        </button>
+
+        <button id="btn-fullscreen" class="btn btn-sm" type="button" title="展開全螢幕大牆投影">
+          ⛶ 全螢幕大牆
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Interactive Magic Wall Stage -->
+    <main class="stage-card" id="stage-card">
+      <canvas id="stage-canvas" aria-label="教室安靜魔法牆互動舞台"></canvas>
+
+      <!-- Floating Top HUD -->
+      <div class="stage-hud">
+        <div id="status-pill" class="hud-pill zone-quiet">
+          <span class="status-dot"></span>
+          <span id="status-text">準備就緒・請按開始</span>
+          <span id="db-readout" class="db-chip">34 dB</span>
+        </div>
+
+        <div class="hud-progress-box">
+          <div class="hud-progress-top">
+            <span id="progress-label">✨ 安靜能量 0%</span>
+            <span id="timer-label">還需 03:00 ｜ 連靜 00:00</span>
+          </div>
+          <div class="hud-progress-track">
+            <div id="progress-fill" class="hud-progress-fill"></div>
+          </div>
+        </div>
+
+        <button id="reward-chip" class="hud-pill reward-chip" type="button" title="點擊切換本次班級獎勵目標">
+          🎁 <span id="reward-text">🎮 體感小遊戲加玩 3 分鐘</span>
+        </button>
+      </div>
+
+      <!-- Fullscreen Floating Exit Controls -->
+      <div class="fs-floating-bar">
+        <button id="btn-fs-pause" class="btn btn-sm" type="button">⏸️ 暫停</button>
+        <button id="btn-fs-calib" class="btn btn-sm" type="button">🎯 3秒校準</button>
+        <button id="btn-fs-exit" class="btn btn-primary btn-sm" type="button">✕ 顯示控制列</button>
+      </div>
+    </main>
+
+    <!-- Bottom Teacher Control Dock -->
+    <section class="control-dock" aria-label="老師控制列">
+      <div id="mic-notice" class="notice-bar" hidden></div>
+
+      <!-- Row 1: Primary Mic / Pause / Calibration / Reset -->
+      <div class="dock-row">
+        <div class="btn-group">
+          <button id="btn-mic" class="btn btn-primary" type="button">🎙️ 開啟麥克風並開始</button>
+          <button id="btn-toggle-run" class="btn" type="button">▶️ 開始充能</button>
+          <button id="btn-calib" class="btn" type="button" title="取樣3秒教室冷氣/電風扇背景音作為基準">🎯 3秒底噪校準 (<span id="floor-readout">34</span>dB)</button>
+          <button id="btn-reset" class="btn btn-sm" type="button">🔄 重置本輪</button>
+        </div>
+
+        <div class="btn-group">
+          <div class="slider-box" title="調整麥克風判定靈敏度">
+            <span>靈敏度</span>
+            <input id="sens-slider" type="range" min="15" max="85" value="50" aria-label="靈敏度" />
+            <strong id="sens-val">50</strong>
+          </div>
+
+          <div class="pill-tabs" id="drain-tabs" role="group" aria-label="防調皮鬼倒扣強度">
+            <button class="pill-tab" data-drain="gentle" type="button">扣分：溫和</button>
+            <button class="pill-tab active" data-drain="normal" type="button">標準</button>
+            <button class="pill-tab" data-drain="strict" type="button">嚴格</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2: 4 Themes + 3 Classroom Presets + Target Duration -->
+      <div class="dock-row">
+        <div class="pill-tabs" id="theme-tabs" role="tablist" aria-label="互動主題">
+          <button class="pill-tab active" data-theme="dino" type="button">🐉 恐龍蛋</button>
+          <button class="pill-tab" data-theme="balls" type="button">🫧 彈跳球</button>
+          <button class="pill-tab" data-theme="rocket" type="button">🚀 太空站</button>
+          <button class="pill-tab" data-theme="traffic" type="button">🚦 紅綠燈（高年級）</button>
+        </div>
+
+        <div class="pill-tabs" id="preset-tabs" role="group" aria-label="教室情境模式">
+          <button class="pill-tab" data-preset="nap" type="button">🤫 午休極靜</button>
+          <button class="pill-tab active" data-preset="study" type="button">📖 自習／規則</button>
+          <button class="pill-tab" data-preset="group" type="button">🗣️ 討論／整隊</button>
+        </div>
+
+        <div class="pill-tabs" id="duration-tabs" role="group" aria-label="安靜目標時間">
+          <button class="pill-tab" data-sec="10" type="button">⚡ 10秒試玩</button>
+          <button class="pill-tab" data-sec="60" type="button">1分</button>
+          <button class="pill-tab active" data-sec="180" type="button">3分</button>
+          <button class="pill-tab" data-sec="300" type="button">5分</button>
+          <button class="pill-tab" data-sec="900" type="button">15分</button>
+        </div>
+      </div>
+
+      <!-- Row 3: Offline Simulation / Demo Bar (Works even without mic!) -->
+      <div class="sim-bar" id="sim-bar">
+        <span>🎛️ <strong>無麥克風測試／教學演示</strong>：</span>
+        <input id="sim-slider" type="range" min="25" max="92" value="34" aria-label="模擬音量分貝" />
+        <strong id="sim-val">34 dB</strong>
+        <button class="btn btn-sm" data-sim-db="32" type="button">🤫 安靜</button>
+        <button class="btn btn-sm" data-sim-db="50" type="button">💬 微吵</button>
+        <button class="btn btn-sm btn-danger-soft" data-sim-db="76" type="button">📢 吵鬧倒扣測試</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Hatch Celebration Modal -->
+  <div id="hatch-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="hatch-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="hatch-title">🎉 太棒了！班級安靜達標！</h2>
+        <button id="btn-close-hatch" class="btn btn-sm" type="button">✕ 關閉</button>
+      </div>
+      <div class="hatch-hero">
+        <div id="hatch-avatar" class="hatch-avatar">🦕</div>
+        <div id="hatch-rarity" class="rarity-tag">✨ 新神獸解鎖・常見</div>
+        <h3 id="hatch-name" style="margin: 4px 0 6px; font-size: 1.4rem;">玉山薄荷小睡龍</h3>
+        <p id="hatch-lore" style="margin: 0 auto; max-width: 480px; color: #cbd5e1; font-size: 0.92rem; line-height: 1.55;"></p>
+
+        <div class="reward-banner">
+          🎁 本輪解鎖班級獎勵：<span id="hatch-reward">🎮 體感小遊戲加玩 3 分鐘</span>
+        </div>
+
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:12px;">
+          <button id="btn-hatch-again" class="btn btn-primary" type="button">🥚 孵化下一顆蛋（繼續挑戰）</button>
+          <button id="btn-hatch-dex" class="btn btn-gold" type="button">📖 查看班級圖鑑</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Class Creature Dex & Teacher Settings Modal -->
+  <div id="dex-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="dex-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="dex-title">🐉 班級神獸孵蛋圖鑑＆獎勵設定</h2>
+        <button id="btn-close-dex" class="btn btn-sm" type="button">✕ 關閉</button>
+      </div>
+
+      <div class="dex-stats">
+        <div class="stat-tile">
+          <div class="num" id="stat-stars">0</div>
+          <div class="lbl">⭐ 累計榮譽星</div>
+        </div>
+        <div class="stat-tile">
+          <div class="num" id="stat-hatches">0</div>
+          <div class="lbl">🥚 成功孵化次數</div>
+        </div>
+        <div class="stat-tile">
+          <div class="num" id="stat-minutes">0 分</div>
+          <div class="lbl">⏱️ 累計專注安靜</div>
+        </div>
+      </div>
+
+      <div id="dex-grid" class="dex-grid"></div>
+
+      <div class="dex-section-title">🎁 自訂班級獎勵券清單（每行一項，大牆右上角可點擊切換）</div>
+      <textarea id="rewards-input" class="rewards-textarea" aria-label="班級獎勵券清單"></textarea>
+      <div style="display:flex; justify-content:flex-end; margin-top:6px;">
+        <button id="btn-save-rewards" class="btn btn-primary btn-sm" type="button">💾 儲存獎勵清單</button>
+      </div>
+
+      <div class="dex-section-title">🏫 跨班級管理（各班星星與神獸圖鑑獨立存檔）</div>
+      <div class="class-manage-row">
+        <input id="new-class-input" class="text-input" type="text" maxlength="16" placeholder="輸入新班級名稱，例如：六年三班" />
+        <button id="btn-add-class" class="btn btn-sm" type="button">＋ 新增班級</button>
+        <button id="btn-del-class" class="btn btn-sm btn-danger-soft" type="button">刪除目前班級</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
